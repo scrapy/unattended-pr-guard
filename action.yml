@@ -1,14 +1,23 @@
 name: Unattended PR guard
-description: Close pull requests whose author's public activity suggests an LLM opening them unattended.
+description: Close issues and pull requests that an LLM seems to have opened unattended, or that ignore the checkboxes of their template.
 inputs:
   trusted-orgs:
-    description: Comma-separated organisations whose public members and regular contributors are never scored.
+    description: Comma-separated organizations whose public members and regular contributors are never checked.
     default: ${{ github.repository_owner }}
   trusted-users:
-    description: Comma-separated GitHub usernames that are never scored.
+    description: Comma-separated GitHub usernames that are never checked.
     default: ''
+  trusted-users-url:
+    description: Public URL of a text file with more usernames that are never checked, one per line.
+    default: ''
+  trusted-before:
+    description: Never check authors who were active in the trusted organizations before this date, as YYYY-MM-DD. Set to an empty string to disable.
+    default: '2026-01-01'
+  require-checkboxes:
+    description: Whether to close what does not have the checkboxes of its template ticked, true or false.
+    default: 'true'
   label:
-    description: Label to add to the pull requests it closes.
+    description: Label to add to what it closes because of the activity of the author.
     default: unattended
 runs:
   using: composite
@@ -18,11 +27,17 @@ runs:
         ACTION_PATH: ${{ github.action_path }}
         TRUSTED_ORGS: ${{ inputs.trusted-orgs }}
         TRUSTED_USERS: ${{ inputs.trusted-users }}
+        TRUSTED_USERS_URL: ${{ inputs.trusted-users-url }}
+        TRUSTED_BEFORE: ${{ inputs.trusted-before }}
+        REQUIRE_CHECKBOXES: ${{ inputs.require-checkboxes }}
         LABEL: ${{ inputs.label }}
       with:
         script: |
           await require(`${process.env.ACTION_PATH}/index.js`)({ github, context, core }, {
             trustedOrgs: process.env.TRUSTED_ORGS.split(',').map(org => org.trim()).filter(Boolean),
             trustedUsers: process.env.TRUSTED_USERS.split(',').map(user => user.trim()).filter(Boolean),
+            trustedUsersUrl: process.env.TRUSTED_USERS_URL.trim(),
+            trustedBefore: process.env.TRUSTED_BEFORE.trim(),
+            requireCheckboxes: process.env.REQUIRE_CHECKBOXES.trim().toLowerCase() !== 'false',
             label: process.env.LABEL,
           });
